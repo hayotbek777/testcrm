@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test CRM</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Segoe UI,sans-serif}
+body{background:#f1f5f9;display:flex}
+.sidebar{width:260px;height:100vh;position:fixed;background:linear-gradient(180deg,#0f172a,#1e40af);padding:20px;color:#fff}
+.sidebar h2{margin-bottom:25px}
+.sidebar button{width:100%;padding:12px;margin:6px 0;border:none;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+.sidebar button:hover{background:#2563eb}
+.main{margin-left:260px;padding:25px;width:100%}
+.page{display:none}.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;margin:20px 0}
+.card{background:#fff;padding:20px;border-radius:18px;box-shadow:0 4px 15px rgba(0,0,0,.08)}
+.card b{font-size:32px}
+.top{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+input,select{padding:10px;border:1px solid #ddd;border-radius:10px}
+.btn{background:#2563eb;color:#fff;border:none;padding:10px 15px;border-radius:10px;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden}
+th{background:#2563eb;color:#fff}
+th,td{padding:12px;border-bottom:1px solid #eee;text-align:center}
+.del{background:#ef4444;color:#fff;border:none;padding:8px 10px;border-radius:8px}
+.edit{background:#f59e0b;color:#fff;border:none;padding:8px 10px;border-radius:8px}
+.paid{color:#16a34a;font-weight:bold}
+.unpaid{color:#dc2626;font-weight:bold}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);justify-content:center;align-items:center}
+.modalbox{background:#fff;padding:20px;border-radius:15px;width:350px}
+.modalbox input{width:100%;margin:6px 0}
+</style>
+</head>
+<body>
+//login
+<!-- LOGIN -->
+<div id="loginPage" style="
+position:fixed;
+inset:0;
+background:#f1f5f9;
+display:flex;
+justify-content:center;
+align-items:center;
+z-index:9999;
+">
+
+<div style="
+background:white;
+padding:30px;
+border-radius:20px;
+width:350px;
+box-shadow:0 10px 30px rgba(0,0,0,.1);
+">
+
+<h2 style="margin-bottom:20px;">CRM Login</h2>
+
+<input
+id="username"
+placeholder="Login"
+style="width:100%;padding:12px;margin-bottom:10px;"
+>
+
+<input
+id="password"
+type="password"
+placeholder="Parol"
+style="width:100%;padding:12px;margin-bottom:10px;"
+>
+
+<button
+onclick="login()"
+style="
+width:100%;
+padding:12px;
+background:#2563eb;
+color:white;
+border:none;
+border-radius:10px;
+cursor:pointer;
+">
+Kirish
+</button>
+
+<p id="loginError"
+style="color:red;margin-top:10px;">
+</p>
+
+</div>
+</div>
+
+<div class="sidebar">
+<h2>Test CRM</h2>
+<button onclick="page('dashboard')">Dashboard</button>
+<button onclick="page('students')">O'quvchilar</button>
+<button onclick="page('attendance')">Davomat</button>
+<button onclick="page('payments')">To'lovlar</button>
+</div>
+
+<div class="main">
+<div id="dashboard" class="page active">
+<h1>Dashboard</h1>
+<div class="cards">
+<div class="card">Jami o'quvchilar<br><b id="total">0</b></div>
+<div class="card">To'langanlar<br><b id="paid">0</b></div>
+<div class="card">Qarzdorlar<br><b id="unpaid">0</b></div>
+</div>
+</div>
+
+<div id="students" class="page">
+<h1>O'quvchilar</h1>
+<div class="top">
+<input id="search" placeholder="Qidirish..." onkeyup="render()">
+<button class="btn" onclick="openModal()">+ Qo'shish</button>
+</div>
+<table>
+<thead><tr><th>Ism</th><th>Telefon</th><th>To'lov</th><th>Amal</th></tr></thead>
+<tbody id="studentsBody"></tbody>
+</table>
+</div>
+
+<div id="attendance" class="page">
+<h1>Davomat</h1>
+<table>
+<thead><tr><th>Ism</th><th>Holat</th></tr></thead>
+<tbody id="attendanceBody"></tbody>
+</table>
+</div>
+
+<div id="payments" class="page">
+<h1>To'lovlar</h1>
+<table>
+<thead><tr><th>Ism</th><th>Holat</th><th>Boshqarish</th></tr></thead>
+<tbody id="paymentsBody"></tbody>
+</table>
+</div>
+</div>
+
+<div class="modal" id="modal">
+<div class="modalbox">
+<h3>O'quvchi qo'shish</h3>
+<input id="name" placeholder="Ism">
+<input id="phone" placeholder="Telefon">
+<button class="btn" onclick="addStudent()">Saqlash</button>
+</div>
+</div>
+
+<script>
+// =========================
+// DATA
+// =========================
+
+let students = JSON.parse(
+    localStorage.getItem("crmv2")
+) || [];
+
+// =========================
+// SAVE
+// =========================
+
+function save(){
+    localStorage.setItem(
+        "crmv2",
+        JSON.stringify(students)
+    );
+}
+
+// =========================
+// PAGE SWITCH
+// =========================
+
+function page(id){
+
+    document
+    .querySelectorAll(".page")
+    .forEach(p=>p.classList.remove("active"));
+
+    document
+    .getElementById(id)
+    .classList.add("active");
+}
+
+// =========================
+// MODAL
+// =========================
+
+function openModal(){
+    document.getElementById("modal").style.display="flex";
+}
+
+function closeModal(){
+    document.getElementById("modal").style.display="none";
+}
+
+window.addEventListener("click",(e)=>{
+
+    if(e.target.id==="modal"){
+        closeModal();
+    }
+
+});
+
+// =========================
+// ADD STUDENT
+// =========================
+
+function addStudent(){
+
+    const nameInput =
+    document.getElementById("name");
+
+    const phoneInput =
+    document.getElementById("phone");
+
+    const name =
+    nameInput.value.trim();
+
+    const phone =
+    phoneInput.value.trim();
+
+    if(name===""){
+        alert("Ism kiriting");
+        return;
+    }
+
+    students.push({
+        id:Date.now(),
+        name:name,
+        phone:phone,
+        payment:"To'lanmadi",
+        attendance:"Kelgan"
+    });
+
+    save();
+    render();
+
+    nameInput.value="";
+    phoneInput.value="";
+
+    closeModal();
+}
+
+// =========================
+// DELETE STUDENT
+// =========================
+
+function delStudent(index){
+
+    const ok =
+    confirm("O'quvchini o'chirasizmi?");
+
+    if(!ok) return;
+
+    students.splice(index,1);
+
+    save();
+    render();
+}
+
+// =========================
+// PAYMENT
+// =========================
+
+function setPay(index,value){
+
+    students[index].payment=value;
+
+    save();
+    render();
+}
+
+// =========================
+// ATTENDANCE
+// =========================
+
+function setAttendance(index,value){
+
+    students[index].attendance=value;
+
+    save();
+    render();
+}
+
+// =========================
+// SEARCH
+// =========================
+
+function getSearchValue(){
+
+    const search =
+    document.getElementById("search");
+
+    if(!search) return "";
+
+    return search.value.toLowerCase();
+}
+
+// =========================
+// RENDER
+// =========================
+
+function render(){
+
+    const studentsBody =
+    document.getElementById("studentsBody");
+
+    const attendanceBody =
+    document.getElementById("attendanceBody");
+
+    const paymentsBody =
+    document.getElementById("paymentsBody");
+
+    const searchValue =
+    getSearchValue();
+
+    studentsBody.innerHTML="";
+    attendanceBody.innerHTML="";
+    paymentsBody.innerHTML="";
+
+    students.forEach((student,index)=>{
+
+        if(
+            searchValue &&
+            !student.name
+            .toLowerCase()
+            .includes(searchValue)
+        ){
+            return;
+        }
+
+        // STUDENTS
+
+        studentsBody.innerHTML += `
+        <tr>
+            <td>${student.name}</td>
+
+            <td>${student.phone}</td>
+
+            <td class="${
+                student.payment==="To'landi"
+                ? "paid"
+                : "unpaid"
+            }">
+                ${student.payment}
+            </td>
+
+            <td>
+                <button
+                class="del"
+                onclick="delStudent(${index})">
+                O'chirish
+                </button>
+            </td>
+        </tr>
+        `;
+
+        // ATTENDANCE
+
+        attendanceBody.innerHTML += `
+        <tr>
+            <td>${student.name}</td>
+
+            <td>
+                <select
+                onchange="setAttendance(${index},this.value)">
+
+                    <option
+                    value="Kelgan"
+                    ${
+                    student.attendance==="Kelgan"
+                    ? "selected"
+                    : ""
+                    }>
+                    Kelgan
+                    </option>
+
+                    <option
+                    value="Kelmagan"
+                    ${
+                    student.attendance==="Kelmagan"
+                    ? "selected"
+                    : ""
+                    }>
+                    Kelmagan
+                    </option>
+
+                </select>
+            </td>
+        </tr>
+        `;
+
+        // PAYMENTS
+
+        paymentsBody.innerHTML += `
+        <tr>
+
+            <td>${student.name}</td>
+
+            <td class="${
+                student.payment==="To'landi"
+                ? "paid"
+                : "unpaid"
+            }">
+
+            ${student.payment}
+
+            </td>
+
+            <td>
+
+                <select
+                onchange="setPay(${index},this.value)">
+
+                    <option
+                    value="To'landi"
+                    ${
+                    student.payment==="To'landi"
+                    ? "selected"
+                    : ""
+                    }>
+                    To'landi
+                    </option>
+
+                    <option
+                    value="To'lanmadi"
+                    ${
+                    student.payment==="To'lanmadi"
+                    ? "selected"
+                    : ""
+                    }>
+                    To'lanmadi
+                    </option>
+
+                </select>
+
+            </td>
+
+        </tr>
+        `;
+    });
+
+    updateDashboard();
+}
+
+// =========================
+// DASHBOARD
+// =========================
+
+function updateDashboard(){
+
+    const total =
+    document.getElementById("total");
+
+    const paid =
+    document.getElementById("paid");
+
+    const unpaid =
+    document.getElementById("unpaid");
+
+    const totalCount =
+    students.length;
+
+    const paidCount =
+    students.filter(
+        s=>s.payment==="To'landi"
+    ).length;
+
+    const unpaidCount =
+    students.filter(
+        s=>s.payment==="To'lanmadi"
+    ).length;
+
+    if(total){
+        total.textContent=totalCount;
+    }
+
+    if(paid){
+        paid.textContent=paidCount;
+    }
+
+    if(unpaid){
+        unpaid.textContent=unpaidCount;
+    }
+}
+
+// =========================
+// START
+// =========================
+
+document.addEventListener(
+    "DOMContentLoaded",
+    ()=>{
+        render();
+    }
+);
+
+function login(){
+
+    const user =
+    document.getElementById("username").value;
+
+    const pass =
+    document.getElementById("password").value;
+
+    if(
+        user === "admin" &&
+        pass === "12345"
+    ){
+
+        document
+        .getElementById("loginPage")
+        .style.display = "none";
+
+    }else{
+
+        document
+        .getElementById("loginError")
+        .innerText =
+        "Login yoki parol noto'g'ri";
+
+    }
+
+}
+</script>
+</body>
+</html>
